@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jarvis</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.42.0/+esm">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;500;600&family=Inter:wght@300;400&display=swap">
 <style>
 :root{--c:#3fdcff;--c2:#9ff1ff;--dim:#5d7f8c}
@@ -11,8 +20,8 @@
 html,body{margin:0;height:100%;background:#000;color:var(--c2);overflow:hidden;font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
 .hud{position:fixed;left:0;right:0;pointer-events:none;display:flex;justify-content:space-between;padding:22px 28px;font-family:Rajdhani,Inter,sans-serif;letter-spacing:.18em;font-size:13px;color:var(--dim);text-transform:uppercase}
-.top{top:0}.bot{bottom:0;align-items:flex-end}
-.name{position:fixed;left:50%;bottom:7%;transform:translateX(-50%);text-align:center;pointer-events:none;font-family:Rajdhani,Inter,sans-serif}
+.top{top:0;padding-top:max(22px,env(safe-area-inset-top))}.bot{bottom:0;align-items:flex-end;padding-bottom:max(22px,env(safe-area-inset-bottom))}
+.name{position:fixed;left:50%;bottom:calc(7% + 34px + env(safe-area-inset-bottom));white-space:nowrap;transform:translateX(-50%);text-align:center;pointer-events:none;font-family:Rajdhani,Inter,sans-serif}
 .name h1{margin:0;font-weight:300;font-size:clamp(28px,5vw,44px);letter-spacing:.6em;padding-left:.6em;color:#dff9ff;text-shadow:0 0 18px rgba(63,220,255,.55)}
 .name p{margin:10px 0 0;font-size:14px;letter-spacing:.32em;color:var(--c);text-transform:uppercase;min-height:18px}
 .err{position:fixed;left:50%;top:18px;transform:translateX(-50%);max-width:min(560px,90vw);padding:10px 16px;border:1px solid rgba(255,90,90,.5);background:rgba(40,0,0,.6);color:#ffb3b3;border-radius:10px;font-size:14px;display:none;text-align:center}
@@ -23,6 +32,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointe
 .btn:active{box-shadow:0 0 40px rgba(63,220,255,.8),inset 0 0 26px rgba(63,220,255,.4)}
 .btn:focus-visible{outline:2px solid var(--c);outline-offset:6px}
 .on .btn{opacity:.35;background:rgba(0,20,28,.25)}
+@media (max-width:420px){.name p{font-size:12px;letter-spacing:.24em}.hud{font-size:11px;padding-left:20px;padding-right:20px}}
 @media (prefers-reduced-motion:reduce){.name h1{text-shadow:none}}
 </style>
 </head>
@@ -115,17 +125,25 @@ function setUI(status,text){
 }
 function showErr(m){const e=$('err');e.textContent=m;e.style.display='block';setTimeout(()=>e.style.display='none',7000)}
 
+/* carrega a biblioteca de voz já na abertura, para o toque iniciar na hora (o iPhone exige isso) */
+const libP=import('https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.42.0/+esm');
+libP.catch(()=>{});
+/* mantém a tela acesa durante a conversa */
+let lock=null;
+async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}else if(!on&&lock){await lock.release();lock=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&active)keepAwake(true)});
+
 let busy=false;
 async function toggle(){
  if(busy)return;busy=true;
  try{
-  if(conv){await conv.endSession();conv=null;active=false;setUI('Sistema em espera','Toque para ativar');return}
+  if(conv){await conv.endSession();conv=null;active=false;keepAwake(false);setUI('Sistema em espera','Toque para ativar');return}
   setUI('Conectando','Iniciando sistemas…');
-  const {Conversation}=await import('https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.42.0/+esm');
+  const {Conversation}=await libP;
   conv=await Conversation.startSession({
    agentId:AGENT_ID,
-   onConnect:()=>{active=true;setUI('Online','Ouvindo')},
-   onDisconnect:()=>{conv=null;active=false;setUI('Sistema em espera','Toque para ativar')},
+   onConnect:()=>{active=true;keepAwake(true);setUI('Online','Ouvindo')},
+   onDisconnect:()=>{conv=null;active=false;keepAwake(false);setUI('Sistema em espera','Toque para ativar')},
    onModeChange:m=>{mode=m&&m.mode;if(active)setUI('Online',mode==='speaking'?'Falando':'Ouvindo')},
    onError:m=>showErr('Erro: '+(m&&m.message?m.message:m))
   });
