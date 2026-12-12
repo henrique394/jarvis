@@ -18,6 +18,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointe
 .err{position:fixed;left:50%;top:18px;transform:translateX(-50%);max-width:min(560px,90vw);padding:10px 16px;border:1px solid rgba(255,90,90,.5);background:rgba(40,0,0,.6);color:#ffb3b3;border-radius:10px;font-size:14px;display:none;text-align:center}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#2a4650;margin-right:8px;vertical-align:middle}
 .on .dot{background:var(--c);box-shadow:0 0 10px var(--c)}
+.btn{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);width:132px;height:132px;border-radius:50%;border:1px solid rgba(63,220,255,.75);background:rgba(0,20,28,.55);color:#dff9ff;font-family:Rajdhani,Inter,sans-serif;font-weight:600;font-size:15px;letter-spacing:.2em;text-transform:uppercase;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-shadow:0 0 28px rgba(63,220,255,.45),inset 0 0 22px rgba(63,220,255,.25);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);-webkit-tap-highlight-color:transparent;z-index:5;transition:opacity .4s,box-shadow .3s}
+.btn svg{width:30px;height:30px}
+.btn:active{box-shadow:0 0 40px rgba(63,220,255,.8),inset 0 0 26px rgba(63,220,255,.4)}
+.btn:focus-visible{outline:2px solid var(--c);outline-offset:6px}
+.on .btn{opacity:.35;background:rgba(0,20,28,.25)}
 @media (prefers-reduced-motion:reduce){.name h1{text-shadow:none}}
 </style>
 </head>
@@ -26,6 +31,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointe
 <div class="hud top"><span id="st"><span class="dot"></span>Sistema em espera</span><span id="clock">--:--</span></div>
 <div class="name"><h1>JARVIS</h1><p id="mode">Toque para ativar</p></div>
 <div class="hud bot"><span>Henrique Lima</span><span id="lat">Goiânia · BR</span></div>
+<button class="btn" id="btn" type="button" aria-label="Ativar o Jarvis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="btxt">Ativar</span></button>
 <div class="err" id="err"></div>
 
 <script type="module">
@@ -104,6 +110,8 @@ function setUI(status,text){
  $('st').innerHTML=`<span class="dot"></span>${status}`;
  document.body.classList.toggle('on',active);
  $('mode').textContent=text;
+ const b=$('btxt');if(b)b.textContent=active?'Desligar':(status==='Conectando'?'Conectando':'Ativar');
+ $('btn').setAttribute('aria-label',active?'Desligar o Jarvis':'Ativar o Jarvis');
 }
 function showErr(m){const e=$('err');e.textContent=m;e.style.display='block';setTimeout(()=>e.style.display='none',7000)}
 
@@ -113,7 +121,7 @@ async function toggle(){
  try{
   if(conv){await conv.endSession();conv=null;active=false;setUI('Sistema em espera','Toque para ativar');return}
   setUI('Conectando','Iniciando sistemas…');
-  const {Conversation}=await import('https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/+esm');
+  const {Conversation}=await import('https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.42.0/+esm');
   conv=await Conversation.startSession({
    agentId:AGENT_ID,
    onConnect:()=>{active=true;setUI('Online','Ouvindo')},
@@ -126,6 +134,7 @@ async function toggle(){
  finally{busy=false}
 }
 cv.addEventListener('click',toggle);
+$('btn').addEventListener('click',e=>{e.stopPropagation();toggle()});
 addEventListener('keydown',e=>{if(e.code==='Space'||e.key==='Enter'){e.preventDefault();toggle()}});
 </script>
 </body>
