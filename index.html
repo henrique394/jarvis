@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jarvis</title>
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;500;600&family=Inter:wght@300;400&display=swap">
 <style>
 :root{--c:#3fdcff;--c2:#9ff1ff;--dim:#5d7f8c}
@@ -11,8 +19,8 @@
 html,body{margin:0;height:100%;background:#000;color:var(--c2);overflow:hidden;font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
 .hud{position:fixed;left:0;right:0;pointer-events:none;display:flex;justify-content:space-between;padding:22px 28px;font-family:Rajdhani,Inter,sans-serif;letter-spacing:.18em;font-size:13px;color:var(--dim);text-transform:uppercase}
-.top{top:0}.bot{bottom:0;align-items:flex-end}
-.name{position:fixed;left:50%;bottom:7%;transform:translateX(-50%);text-align:center;pointer-events:none;font-family:Rajdhani,Inter,sans-serif}
+.top{top:0;padding-top:max(22px,env(safe-area-inset-top))}.bot{bottom:0;align-items:flex-end;padding-bottom:max(22px,env(safe-area-inset-bottom))}
+.name{position:fixed;left:50%;bottom:calc(7% + env(safe-area-inset-bottom));white-space:nowrap;transform:translateX(-50%);text-align:center;pointer-events:none;font-family:Rajdhani,Inter,sans-serif}
 .name h1{margin:0;font-weight:300;font-size:clamp(28px,5vw,44px);letter-spacing:.6em;padding-left:.6em;color:#dff9ff;text-shadow:0 0 18px rgba(63,220,255,.55)}
 .name p{margin:10px 0 0;font-size:14px;letter-spacing:.32em;color:var(--c);text-transform:uppercase;min-height:18px}
 .err{position:fixed;left:50%;top:18px;transform:translateX(-50%);max-width:min(560px,90vw);padding:10px 16px;border:1px solid rgba(255,90,90,.5);background:rgba(40,0,0,.6);color:#ffb3b3;border-radius:10px;font-size:14px;display:none;text-align:center}
@@ -23,6 +31,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointe
 .btn:active{box-shadow:0 0 40px rgba(63,220,255,.8),inset 0 0 26px rgba(63,220,255,.4)}
 .btn:focus-visible{outline:2px solid var(--c);outline-offset:6px}
 .on .btn{opacity:.35;background:rgba(0,20,28,.25)}
+@media (max-width:480px){.hud{font-size:11px;padding-left:20px;padding-right:20px}.name p{font-size:12px;letter-spacing:.26em}}
 @media (prefers-reduced-motion:reduce){.name h1{text-shadow:none}}
 </style>
 </head>
@@ -106,7 +115,15 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 
+/* mantém a tela acesa enquanto a conversa está ativa */
+let wake=null;
+async function keepAwake(on){try{
+ if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}
+ else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&active)keepAwake(true)});
+
 function setUI(status,text){
+ keepAwake(active);
  $('st').innerHTML=`<span class="dot"></span>${status}`;
  document.body.classList.toggle('on',active);
  $('mode').textContent=text;
